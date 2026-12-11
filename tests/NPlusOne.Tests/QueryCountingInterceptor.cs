@@ -17,4 +17,3 @@ public sealed class QueryCountingInterceptor : DbCommandInterceptor
         return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
     }
 }
-

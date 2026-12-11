@@ -20,4 +20,3 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             .HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
     }
 }
-

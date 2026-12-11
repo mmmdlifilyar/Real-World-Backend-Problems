@@ -56,4 +56,3 @@ public sealed class OrderQueryTests
         await db.SaveChangesAsync();
     }
 }
-

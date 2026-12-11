@@ -8,4 +8,3 @@ public sealed class Order
     public Customer Customer { get; set; } = null!;
     public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
 }
-

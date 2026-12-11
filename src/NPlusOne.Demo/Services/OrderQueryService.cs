@@ -28,4 +28,3 @@ public sealed class OrderQueryService(AppDbContext db)
                 x.OrderItems.Sum(item => (decimal?)item.Price) ?? 0m))
             .ToListAsync(cancellationToken);
 }
-

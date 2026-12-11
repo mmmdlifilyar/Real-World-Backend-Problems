@@ -15,4 +15,3 @@ foreach (var order in slow.Take(3))
 Console.WriteLine("\nOptimallaşdırılmış DTO proyeksiyası (1 sorğu):");
 foreach (var order in fast.Take(3))
     Console.WriteLine($"  #{order.OrderId} | {order.CustomerName} | cəm: {order.Total:0.00}");
-

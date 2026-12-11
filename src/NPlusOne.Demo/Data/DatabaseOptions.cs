@@ -14,4 +14,3 @@ public static class DatabaseOptions
         return builder.Options;
     }
 }
-

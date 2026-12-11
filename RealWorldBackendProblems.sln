@@ -6,6 +6,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NPlusOne.Demo", "src\NPlusO
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NPlusOne.Tests", "tests\NPlusOne.Tests\NPlusOne.Tests.csproj", "{22B2CB51-9D15-487E-9CBF-3DA9009D8E57}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RaceCondition.Demo", "src\RaceCondition.Demo\RaceCondition.Demo.csproj", "{B3CC4777-74DD-4FA3-B538-FCA8B1342EF2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RaceCondition.Tests", "tests\RaceCondition.Tests\RaceCondition.Tests.csproj", "{7BC04753-908C-44DC-BBEC-1EB0B97100E1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -20,6 +24,13 @@ Global
 		{22B2CB51-9D15-487E-9CBF-3DA9009D8E57}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{22B2CB51-9D15-487E-9CBF-3DA9009D8E57}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{22B2CB51-9D15-487E-9CBF-3DA9009D8E57}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B3CC4777-74DD-4FA3-B538-FCA8B1342EF2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B3CC4777-74DD-4FA3-B538-FCA8B1342EF2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B3CC4777-74DD-4FA3-B538-FCA8B1342EF2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B3CC4777-74DD-4FA3-B538-FCA8B1342EF2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7BC04753-908C-44DC-BBEC-1EB0B97100E1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7BC04753-908C-44DC-BBEC-1EB0B97100E1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7BC04753-908C-44DC-BBEC-1EB0B97100E1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7BC04753-908C-44DC-BBEC-1EB0B97100E1}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
-

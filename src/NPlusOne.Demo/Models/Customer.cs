@@ -6,4 +6,3 @@ public sealed class Customer
     public required string FullName { get; set; }
     public ICollection<Order> Orders { get; set; } = new List<Order>();
 }
-
