@@ -14,6 +14,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Idempotency.Api", "src\Idem
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Idempotency.Tests", "tests\Idempotency.Tests\Idempotency.Tests.csproj", "{6579BE5B-5D6F-44B2-B498-21F0FE0AA88A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pagination.Api", "src\Pagination.Api\Pagination.Api.csproj", "{C9EC0948-1E3D-4B9A-89A6-5DC4D0B6A2A2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pagination.Tests", "tests\Pagination.Tests\Pagination.Tests.csproj", "{D47AEF38-F073-441E-8AA4-9489736F8701}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -44,5 +48,13 @@ Global
 		{6579BE5B-5D6F-44B2-B498-21F0FE0AA88A}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6579BE5B-5D6F-44B2-B498-21F0FE0AA88A}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6579BE5B-5D6F-44B2-B498-21F0FE0AA88A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C9EC0948-1E3D-4B9A-89A6-5DC4D0B6A2A2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C9EC0948-1E3D-4B9A-89A6-5DC4D0B6A2A2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C9EC0948-1E3D-4B9A-89A6-5DC4D0B6A2A2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C9EC0948-1E3D-4B9A-89A6-5DC4D0B6A2A2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D47AEF38-F073-441E-8AA4-9489736F8701}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D47AEF38-F073-441E-8AA4-9489736F8701}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D47AEF38-F073-441E-8AA4-9489736F8701}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D47AEF38-F073-441E-8AA4-9489736F8701}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

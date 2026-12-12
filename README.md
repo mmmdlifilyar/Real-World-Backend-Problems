@@ -110,6 +110,19 @@ Demo SQLite-də `idempotency-demo.db` yaradır. `DemoPaymentGateway` saxta adapt
 - Demo `CustomerId`-ni request body-dən alır. Production API-də müştəri identifikatoru autentifikasiya olunmuş istifadəçinin claim-indən götürülməlidir.
 - Demo `EnsureCreated` istifadə edir; real schema dəyişiklikləri üçün EF Core migrations seçin.
 
+## Problem #004 — Pagination: offset və keyset
+
+Pagination API iki Controller endpoint-i təqdim edir:
+
+- `GET /api/articles?page=1&pageSize=20` — istənilən səhifəyə keçmək üçün `Skip/Take`; `pageSize` 1–100 aralığında yoxlanılır. Sıralama `PublishedAtUtc DESC, Id DESC` ilə sabit saxlanılır, DTO yalnız lazım olan sütunları qaytarır.
+- `GET /api/articles/feed?pageSize=20` — növbəti səhifələr üçün keyset/cursor üsulu. Son elementin `PublishedAtUtc` və `Id` dəyərlərini `afterPublishedAtUtc` və `afterId` parametrləri ilə növbəti çağırışa ötürün.
+
+İlk feed sorğusunda cursor göndərilmir. Cavabın `nextCursor` obyektini növbəti çağırışda istifadə edin. Eyni tarixli məqalələrin itməməsi üçün cursor həm tarixə, həm də unikal ID-yə əsaslanır. `pageSize + 1` sorğusu növbəti səhifənin olub-olmadığını tapır; əlavə sətir cavabdan çıxarılır.
+
+Offset pagination istənilən səhifəyə birbaşa keçid verir, amma dərin səhifələrdə çoxlu sətri keçməli olur. Keyset pagination son görülmüş sıralama açarından sonrakı nəticələri alır və ardıcıl irəli hərəkət üçün uyğundur; təsadüfi səhifəyə keçidi təmin etmir. Sıralama sütunlarına uyğun composite index qurulub. Real sistemdə query planını ölçüb indeksləri faktiki filter və sıralamaya görə tənzimləyin.
+
+Demo SQLite və `EnsureCreated` istifadə edir. Production tətbiqində schema dəyişiklikləri üçün EF Core migrations seçin. Cursor-u opaque və versiyalanan formatda saxlamaq API müqaviləsini sonradan dəyişməyi asanlaşdırır.
+
 ### Sorğu sayı
 
 | Variant | SQL sorğusu |
@@ -127,6 +140,8 @@ Include əlaqəli entity-ni yükləmək üçün uyğun ola bilər. Cavab üçün
 - tests/RaceCondition.Tests: bir ədəd stok üçün yalnız bir sifarişin qəbul edildiyini yoxlayan testlər
 - src/Idempotency.Api: Controller-based ödəniş API-si, EF Core persistence, idempotency servisi və demo gateway
 - tests/Idempotency.Tests: təkrar açar, fərqli payload conflict-i və Pending retry ssenariləri
+- src/Pagination.Api: DTO proyeksiyası ilə offset və keyset pagination endpoint-ləri
+- tests/Pagination.Tests: sabit sıralama, səhifələrin kəsişməməsi və cursor davamlılığı
 
 ## İşə salmaq
 
@@ -137,6 +152,7 @@ Include əlaqəli entity-ni yükləmək üçün uyğun ola bilər. Cavab üçün
     dotnet run --project src/NPlusOne.Demo
     dotnet run --project src/RaceCondition.Demo
     dotnet run --project src/Idempotency.Api
+    dotnet run --project src/Pagination.Api
 
 Standart halda SQLite istifadə olunur və nplusone-demo.db faylı yaradılır. İlk icrada cədvəllər və 12 sifarişlik demo məlumatı avtomatik əlavə edilir.
 
@@ -161,5 +177,7 @@ SQL Server-də də ilk icrada cədvəllər və demo məlumatı avtomatik qurulur
 - Eyni idempotency key eyni payment-i qaytarır və gateway yalnız bir dəfə çağırılır.
 - Eyni key fərqli amount ilə göndərildikdə `409 Conflict` alınır.
 - Gateway timeout-dan sonra `Pending` payment eyni key ilə uğurla davam etdirilir.
+- Offset pagination sabit tarix/ID sıralaması ilə səhifələr arasında təkrarlanan sətir qaytarmır.
+- Keyset cursor eyni tarixli məqalələr daxil olmaqla növbəti nəticələri davam etdirir.
 
 Testlər SQLite in-memory bazasından istifadə edir və SQL Server quraşdırılması tələb etmir. Bu testlər sorğu məntiqi və sayını yoxlayır; real SQL Server performansı ayrıca ölçülməlidir.
