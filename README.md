@@ -77,6 +77,39 @@ EF Core concurrency token (məsələn, SQL Server-də `rowversion`) vasitəsilə
 - Ödəniş kimi yavaş xarici əməliyyatı DB tranzaksiyasının içində gözlətmək olmaz. Real sistemlərdə stok rezervasiyası, ödəniş və kompensasiya addımları ayrıca dizayn olunur.
 - Testlər SQLite in-memory istifadə edir. SQLite nəticəsi atomik UPDATE məntiqini yoxlayır, amma SQL Server-in yüksək paralellik davranışını tam modelləşdirmir.
 
+## Problem #003 — Idempotency: təkrar ödəniş sorğuları
+
+### Ssenari
+
+Müştəri ödəniş sorğusu göndərir, amma cavab şəbəkədə itir. Müştəri eyni əməliyyatı təkrar göndərir. Server sorğuları fərqləndirməsə, kartdan iki dəfə pul tutula bilər. Bu nümunə `src/Idempotency.Api` daxilində **Controller-based ASP.NET Core Web API** kimi qurulub.
+
+### Axın
+
+1. Müştəri `Idempotency-Key` header-i ilə əməliyyata unikal açar verir. Təkrar cəhdlərdə həmin açarı saxlayır.
+2. API `[ApiController]` vasitəsilə body modelini yoxlayır; controller header və body-ni `PaymentService`-ə ötürür.
+3. Servis `(CustomerId, IdempotencyKey)` üçün bazada unikal indekslə qorunan `Pending` ödəniş qeydi yaradır.
+4. Eyni açarla təkrar sorğu gəlsə, məbləğ və valyuta fingerprint-i yoxlanır. Məlumat eynidirsə, tamamlanmış nəticə qaytarılır; fərqlidirsə `409 Conflict` verilir.
+5. Gateway çağırışı açarla edilir. Timeout zamanı ödəniş `Pending` qalır; eyni açarla retry gateway-in də idempotency təmin etməsi şərti ilə davam etdirilə bilər.
+6. Gateway nəticəsi bazada `Succeeded` və ya `Failed` kimi saxlanılır.
+
+### Endpoint-i yoxlamaq
+
+    dotnet run --project src/Idempotency.Api
+
+API `POST /api/payments` endpoint-ini təqdim edir. Eyni body və eyni `Idempotency-Key` ilə sorğunu iki dəfə göndərin; eyni ödəniş ID-si və gateway transaction ID-si qaytarılmalıdır. Eyni açarı başqa məbləğ və ya valyuta ilə istifadə etdikdə `409 Conflict` alınır.
+
+    curl -X POST http://localhost:5000/api/payments -H "Content-Type: application/json" -H "Idempotency-Key: order-2026-0001" -d "{\"customerId\":7,\"amount\":12.50,\"currency\":\"AZN\"}"
+
+Demo SQLite-də `idempotency-demo.db` yaradır. `DemoPaymentGateway` saxta adapterdir və yaddaşdaxili dictionary istifadə edir; real gateway SDK ilə əvəz olunmalıdır.
+
+### Vacib sərhədlər
+
+- DB tranzaksiyası xarici gateway əməliyyatını atomik etmir. Gateway də idempotency key qəbul etməli və eyni key üçün əvvəlki nəticəni qaytarmalıdır.
+- Timeout-dan sonra `Pending` qala bilər. Eyni key ilə retry və production-da əlavə reconciliation/background worker lazımdır.
+- Açarın unikal indeksi paralel duplicate DB qeydlərini bloklayır. Xarici charge-ın da dublikat olmamasına gateway-in idempotency dəstəyi cavabdehdir.
+- Demo `CustomerId`-ni request body-dən alır. Production API-də müştəri identifikatoru autentifikasiya olunmuş istifadəçinin claim-indən götürülməlidir.
+- Demo `EnsureCreated` istifadə edir; real schema dəyişiklikləri üçün EF Core migrations seçin.
+
 ### Sorğu sayı
 
 | Variant | SQL sorğusu |
@@ -92,6 +125,8 @@ Include əlaqəli entity-ni yükləmək üçün uyğun ola bilər. Cavab üçün
 - tests/NPlusOne.Tests: SQL interceptor ilə sorğu sayını yoxlayan testlər
 - src/RaceCondition.Demo: stok və sifariş modelləri, təhlükəli və şərtli atomik həll
 - tests/RaceCondition.Tests: bir ədəd stok üçün yalnız bir sifarişin qəbul edildiyini yoxlayan testlər
+- src/Idempotency.Api: Controller-based ödəniş API-si, EF Core persistence, idempotency servisi və demo gateway
+- tests/Idempotency.Tests: təkrar açar, fərqli payload conflict-i və Pending retry ssenariləri
 
 ## İşə salmaq
 
@@ -101,6 +136,7 @@ Include əlaqəli entity-ni yükləmək üçün uyğun ola bilər. Cavab üçün
     dotnet test
     dotnet run --project src/NPlusOne.Demo
     dotnet run --project src/RaceCondition.Demo
+    dotnet run --project src/Idempotency.Api
 
 Standart halda SQLite istifadə olunur və nplusone-demo.db faylı yaradılır. İlk icrada cədvəllər və 12 sifarişlik demo məlumatı avtomatik əlavə edilir.
 
@@ -122,5 +158,8 @@ SQL Server-də də ilk icrada cədvəllər və demo məlumatı avtomatik qurulur
 - Müştəri adları və sifariş cəmləri doğrudur.
 - Stok 1 olduqda şərtli atomik UPDATE ilə birinci sifariş qəbul, ikinci sifariş rədd edilir; stok 0 və sifariş sayı 1 qalır.
 - Sıfır və mənfi sifariş miqdarı rədd edilir və DB dəyişmir.
+- Eyni idempotency key eyni payment-i qaytarır və gateway yalnız bir dəfə çağırılır.
+- Eyni key fərqli amount ilə göndərildikdə `409 Conflict` alınır.
+- Gateway timeout-dan sonra `Pending` payment eyni key ilə uğurla davam etdirilir.
 
 Testlər SQLite in-memory bazasından istifadə edir və SQL Server quraşdırılması tələb etmir. Bu testlər sorğu məntiqi və sayını yoxlayır; real SQL Server performansı ayrıca ölçülməlidir.

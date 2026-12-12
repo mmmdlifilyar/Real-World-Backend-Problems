@@ -10,6 +10,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RaceCondition.Demo", "src\R
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RaceCondition.Tests", "tests\RaceCondition.Tests\RaceCondition.Tests.csproj", "{7BC04753-908C-44DC-BBEC-1EB0B97100E1}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Idempotency.Api", "src\Idempotency.Api\Idempotency.Api.csproj", "{C1AD92D8-AD67-4C83-A764-E996A1339D05}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Idempotency.Tests", "tests\Idempotency.Tests\Idempotency.Tests.csproj", "{6579BE5B-5D6F-44B2-B498-21F0FE0AA88A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -32,5 +36,13 @@ Global
 		{7BC04753-908C-44DC-BBEC-1EB0B97100E1}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{7BC04753-908C-44DC-BBEC-1EB0B97100E1}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{7BC04753-908C-44DC-BBEC-1EB0B97100E1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C1AD92D8-AD67-4C83-A764-E996A1339D05}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C1AD92D8-AD67-4C83-A764-E996A1339D05}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C1AD92D8-AD67-4C83-A764-E996A1339D05}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C1AD92D8-AD67-4C83-A764-E996A1339D05}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6579BE5B-5D6F-44B2-B498-21F0FE0AA88A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6579BE5B-5D6F-44B2-B498-21F0FE0AA88A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6579BE5B-5D6F-44B2-B498-21F0FE0AA88A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6579BE5B-5D6F-44B2-B498-21F0FE0AA88A}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
