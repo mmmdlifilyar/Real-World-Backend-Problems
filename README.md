@@ -8,31 +8,31 @@ Hazırda repository-də EF Core, relational verilənlər bazaları və API dizay
 
 ### 01. N+1 sorğuları
 
-Sifarişlər siyahısında hər sifariş üçün müştəri məlumatını ayrıca sorğulamaq verilənlər bazasına əlavə gediş-gəlişlər yaradır. Nümunədə bu yanaşma DTO proyeksiyası ilə müqayisə olunur: üç sifariş üçün problemli variant 4 SQL əmri, proyeksiya isə 1 SQL əmri icra edir.
+Sifarişləri aldıqdan sonra dövrün içində hər sifarişin müştərisini ayrıca sorğulasaq, sorğu sayı sifariş sayı ilə birlikdə artır: N sifariş üçün 1 + N sorğu. Bu, eyni məlumatı bir neçə dəfə bazadan istəməyə və cavab vaxtının uzanmasına səbəb olur. DTO proyeksiyasında lazım olan sifariş və müştəri sahələrini bir LINQ sorğusunda seçirik; EF Core bunu bir SQL sorğusuna çevirir. Nümunədə üç sifariş üçün problemli variant 4 SQL əmri, proyeksiya isə 1 SQL əmri icra edir.
 
 Kod: [NPlusOne.Demo](src/NPlusOne.Demo) · Testlər: [NPlusOne.Tests](tests/NPlusOne.Tests)
 
 ### 02. Stok yenilənməsində race condition
 
-Son məhsula eyni vaxtda iki sifariş gələndə hər iki sorğu köhnə stok dəyərini oxuyub sifarişi qəbul edə bilər. Həll stok yoxlamasını və azaltmanı şərtli atomik `UPDATE` ilə edir; sifariş yazılması uğursuz olsa, stok dəyişikliyi tranzaksiyada geri qaytarılır.
+Problem stokun oxunması ilə yenilənməsinin ayrı addımlar olmasından yaranır: iki sorğu da stokun 1 olduğunu görüb sifarişi qəbul edə bilər. Həll `UPDATE`-in özündə `Stock >= quantity` şərtini yoxlayıb stoku eyni əməliyyatda azaldır; yalnız bir sorğu sətri yeniləyə bilər. Yenilənən sətirlərin sayı 0-dırsa, stok çatmayıb və sifariş rədd edilir. Stokun azalması və sifarişin yazılması tranzaksiyada saxlanır ki, sifariş yarana bilməsə stok da geri qaytarılsın.
 
 Kod: [RaceCondition.Demo](src/RaceCondition.Demo) · Testlər: [RaceCondition.Tests](tests/RaceCondition.Tests)
 
 ### 03. Təkrar ödəniş sorğuları
 
-Cavab şəbəkədə itəndə müştəri eyni ödənişi yenidən göndərə bilər. API idempotency key-i bazada unikal saxlayır, eyni key ilə gələn məlumatı yoxlayır və əvvəlki nəticəni qaytarır. Gateway-in də həmin açarı dəstəkləməsi vacibdir; yalnız DB tranzaksiyası xarici ödənişi qorumaq üçün kifayət etmir.
+Ödəniş uğurla icra olunsa da cavab müştəriyə çatmaya bilər. Təkrar sorğunu yeni ödəniş kimi qəbul etsək, iki dəfə pul tutular. Idempotency key bir əməliyyatın təkrar cəhdlərini eyni qeydə bağlayır: payload eynidirsə əvvəlki nəticə qaytarılır, fərqlidirsə sorğu rədd edilir. Paralel təkrarların ayrıca qeyd yaratmaması üçün bazada unikal indeks var; gateway də eyni key-i tanımalıdır, çünki DB tranzaksiyası xarici ödəniş əməliyyatını geri ala bilmir.
 
 Kod: [Idempotency.Api](src/Idempotency.Api) · Testlər: [Idempotency.Tests](tests/Idempotency.Tests)
 
 ### 04. Offset və keyset pagination
 
-Offset pagination səhifə nömrəsi ilə keçidi, keyset pagination isə son görülmüş elementdən davam etməyi göstərir. Hər iki variantda sıralama sabitdir; eyni tarixli qeydlər üçün ID əlavə sıralama açarı kimi istifadə olunur.
+Offset pagination `Skip/Take` ilə istənilən səhifəyə keçməyə imkan verir, amma dərin səhifədə bazanın çoxlu sətri ötürməsi lazım gəlir. Arada yeni qeydlər əlavə olunarsa, səhifələr arasında təkrar və ya buraxılmış sətirlər də yarana bilər. Keyset pagination son cavabdakı sıralama dəyərlərini cursor kimi qəbul edib onlardan sonrakı nəticələri gətirir; ardıcıl feed üçün daha uyğundur, amma istənilən səhifəyə birbaşa keçid vermir. Eyni tarixli sətirlərin qarışmaması üçün tarixlə yanaşı unikal ID də sıralamada istifadə olunur.
 
 Kod: [Pagination.Api](src/Pagination.Api) · Testlər: [Pagination.Tests](tests/Pagination.Tests)
 
 ### 05. Overposting
 
-Profil endpoint-i entity-ni birbaşa request body-dən qəbul etmir. `UpdateProfileRequest` yalnız dəyişdirilə bilən `DisplayName` sahəsini daşıyır və controller yüklənmiş entity-də yalnız həmin sahəni yeniləyir. Beləliklə, body-yə əlavə edilmiş `IsAdmin` və `Email` kimi sahələr modelə tətbiq olunmur.
+Entity-ni birbaşa request body-dən qəbul etdikdə müştəri `IsAdmin` kimi serverə aid sahələri də göndərməyə cəhd edə bilər. Buna overposting deyilir. `UpdateProfileRequest` yalnız dəyişdirilməsinə icazə verilən `DisplayName` sahəsini daşıyır; controller istifadəçini bazadan tapıb yalnız həmin dəyəri entity-yə köçürür. Beləliklə, body-yə əlavə edilmiş `IsAdmin` və `Email` sahələri yenilənmir. Bu, authorization-u əvəz etmir: istifadəçinin yalnız öz profilini dəyişməsi ayrıca yoxlanmalıdır.
 
 Kod: [Overposting.Api](src/Overposting.Api) · Testlər: [Overposting.Tests](tests/Overposting.Tests)
 
