@@ -14,16 +14,17 @@ C# və ASP.NET Core ilə backend-də tez-tez rast gəlinən problemlərin kiçik
 
 | # | Mövzu | Problem | Həll | Kod | Test |
 |---|-------|---------|------|-----|------|
-| 01 | [N+1 sorğuları](#01-n1-sorğuları) | Dövrün içində əlavə sorğular | DTO proyeksiyası | [Kod](src/NPlusOne.Demo) | [Test](tests/NPlusOne.Tests) |
-| 02 | [Stok race condition](#02-stok-yenilənməsində-race-condition) | Paralel sorğularda stokun səhv azalması | Atomik `UPDATE` + tranzaksiya | [Kod](src/RaceCondition.Demo) | [Test](tests/RaceCondition.Tests) |
-| 03 | [Təkrar ödəniş](#03-təkrar-ödəniş-sorğuları) | Retry zamanı ikiqat ödəniş | Idempotency key | [Kod](src/Idempotency.Api) | [Test](tests/Idempotency.Tests) |
-| 04 | [Pagination](#04-offset-və-keyset-pagination) | Offset ilə yavaşlama və təkrarlanan nəticələr | Keyset (cursor) pagination | [Kod](src/Pagination.Api) | [Test](tests/Pagination.Tests) |
-| 05 | [Overposting](#05-overposting) | İstifadəçi qorunan sahələri dəyişir | Ayrıca giriş modeli (DTO) | [Kod](src/Overposting.Api) | [Test](tests/Overposting.Tests) |
-| 06 | [Transactional Outbox](#06-transactional-outbox) | Sifariş yazılır, bildiriş itir | DB outbox və retry worker | [Kod](src/Outbox.Api) | [Test](tests/Outbox.Tests) |
+| 01 | [N+1 Queries (Təkrar sorğular)](#problem-01-n-plus-one) | Dövrün içində əlavə sorğular | DTO proyeksiyası | [Kod](src/NPlusOne.Demo) | [Test](tests/NPlusOne.Tests) |
+| 02 | [Inventory Race Condition (Stok yarışı)](#problem-02-inventory-race) | Paralel sorğularda stokun səhv azalması | Atomik `UPDATE` + tranzaksiya | [Kod](src/RaceCondition.Demo) | [Test](tests/RaceCondition.Tests) |
+| 03 | [Idempotent Payments (Təkrar ödənişlər)](#problem-03-idempotent-payments) | Retry zamanı ikiqat ödəniş | Idempotency key | [Kod](src/Idempotency.Api) | [Test](tests/Idempotency.Tests) |
+| 04 | [Offset and Keyset Pagination (Səhifələmə)](#problem-04-pagination) | Offset ilə yavaşlama və təkrarlanan nəticələr | Keyset (cursor) pagination | [Kod](src/Pagination.Api) | [Test](tests/Pagination.Tests) |
+| 05 | [Overposting (Qorunan sahələrin dəyişməsi)](#problem-05-overposting) | İstifadəçi qorunan sahələri dəyişir | Ayrıca giriş modeli (DTO) | [Kod](src/Overposting.Api) | [Test](tests/Overposting.Tests) |
+| 06 | [Transactional Outbox (Etibarlı mesaj çatdırılması)](#problem-06-transactional-outbox) | Sifariş yazılır, bildiriş itir | DB outbox və retry worker | [Kod](src/Outbox.Api) | [Test](tests/Outbox.Tests) |
 
 ---
 
-## 01. N+1 sorğuları
+<a id="problem-01-n-plus-one"></a>
+## 01. N+1 Queries — Təkrar DB sorğuları
 
 **Problem.** Sifarişlər alındıqdan sonra dövrün içində hər sifarişin müştərisi ayrıca sorğulanır. N sifariş üçün `1 + N` sorğu icra olunur, məsələn 100 sifariş 101 sorğu deməkdir. Kiçik datasetdə hiss olunmur, amma data və bazaya gecikmə artdıqca cavab vaxtı kəskin uzanır.
 
@@ -33,7 +34,8 @@ C# və ASP.NET Core ilə backend-də tez-tez rast gəlinən problemlərin kiçik
 
 [Kod](src/NPlusOne.Demo) · [Test](tests/NPlusOne.Tests)
 
-## 02. Stok yenilənməsində race condition
+<a id="problem-02-inventory-race"></a>
+## 02. Inventory Race Condition — Stok yarışı
 
 **Problem.** Stok əvvəl oxunur, sonra ayrıca yenilənir. İki sorğu eyni stok dəyərini oxuyub yoxlamadan keçə bilər və hər ikisi sifariş yaradır. Bu, klassik *read-modify-write* yarışıdır.
 
@@ -43,7 +45,8 @@ C# və ASP.NET Core ilə backend-də tez-tez rast gəlinən problemlərin kiçik
 
 [Kod](src/RaceCondition.Demo) · [Test](tests/RaceCondition.Tests)
 
-## 03. Təkrar ödəniş sorğuları
+<a id="problem-03-idempotent-payments"></a>
+## 03. Idempotent Payments — Təkrar ödənişlər
 
 **Problem.** Ödəniş uğurla icra olunsa da cavab müştəriyə çatmaya bilər. Müştəri timeout-u uğursuzluq sanıb sorğunu təkrar göndərərsə, idempotent olmayan API ikinci dəfə pul tuta bilər.
 
@@ -57,7 +60,8 @@ C# və ASP.NET Core ilə backend-də tez-tez rast gəlinən problemlərin kiçik
 
 [Kod](src/Idempotency.Api) · [Test](tests/Idempotency.Tests)
 
-## 04. Offset və keyset pagination
+<a id="problem-04-pagination"></a>
+## 04. Offset and Keyset Pagination — Səhifələmə
 
 **Problem.** Offset pagination (`Skip/Take`) səhifə nömrəsi ilə işləyir. `Skip` böyüdükcə baza əvvəlki sətirləri tapıb ötürməli olur, yəni dərin səhifələr yavaşlayır. Səhifələrə baxış zamanı yeni qeydlər əlavə olunarsa, mövqelər sürüşür və bəzi elementlər təkrarlanır və ya buraxılır.
 
@@ -67,7 +71,8 @@ C# və ASP.NET Core ilə backend-də tez-tez rast gəlinən problemlərin kiçik
 
 [Kod](src/Pagination.Api) · [Test](tests/Pagination.Tests)
 
-## 05. Overposting
+<a id="problem-05-overposting"></a>
+## 05. Overposting — Qorunan sahələrin dəyişməsi
 
 **Problem.** Entity birbaşa request body-dən qəbul edildikdə model binder JSON-dakı uyğun property-ləri entity-yə yazır. Müştəri `IsAdmin`, `CreatedAtUtc` kimi daxili sahələri də göndərib dəyişə bilər. `db.Update(request)` də təhlükəlidir, çünki EF bütün sahələri dəyişmiş kimi işarələyə bilər.
 
@@ -77,7 +82,8 @@ C# və ASP.NET Core ilə backend-də tez-tez rast gəlinən problemlərin kiçik
 
 [Kod](src/Overposting.Api) · [Test](tests/Overposting.Tests)
 
-## 06. Transactional Outbox
+<a id="problem-06-transactional-outbox"></a>
+## 06. Transactional Outbox — Etibarlı mesaj çatdırılması
 
 **Problem.** Sifariş DB-yə yazılandan sonra bildiriş servisi sıradan çıxa bilər. Sifariş və xarici servis fərqli sistemlərdə olduğundan, adi DB transaction-u bu iki əməliyyatı birlikdə təmin etmir. Nəticədə sifariş mövcud olur, amma ona aid mesaj itir.
 
