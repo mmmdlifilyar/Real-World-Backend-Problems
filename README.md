@@ -142,6 +142,8 @@ Include əlaqəli entity-ni yükləmək üçün uyğun ola bilər. Cavab üçün
 - tests/Idempotency.Tests: təkrar açar, fərqli payload conflict-i və Pending retry ssenariləri
 - src/Pagination.Api: DTO proyeksiyası ilə offset və keyset pagination endpoint-ləri
 - tests/Pagination.Tests: sabit sıralama, səhifələrin kəsişməməsi və cursor davamlılığı
+- src/Overposting.Api: allow-list DTO və yalnız icazəli sahəni dəyişən Controller
+- tests/Overposting.Tests: qorunan sahələrin dəyişmədiyini yoxlayan SQLite testləri
 
 ## İşə salmaq
 
@@ -153,6 +155,7 @@ Include əlaqəli entity-ni yükləmək üçün uyğun ola bilər. Cavab üçün
     dotnet run --project src/RaceCondition.Demo
     dotnet run --project src/Idempotency.Api
     dotnet run --project src/Pagination.Api
+    dotnet run --project src/Overposting.Api
 
 Standart halda SQLite istifadə olunur və nplusone-demo.db faylı yaradılır. İlk icrada cədvəllər və 12 sifarişlik demo məlumatı avtomatik əlavə edilir.
 
@@ -179,5 +182,39 @@ SQL Server-də də ilk icrada cədvəllər və demo məlumatı avtomatik qurulur
 - Gateway timeout-dan sonra `Pending` payment eyni key ilə uğurla davam etdirilir.
 - Offset pagination sabit tarix/ID sıralaması ilə səhifələr arasında təkrarlanan sətir qaytarmır.
 - Keyset cursor eyni tarixli məqalələr daxil olmaqla növbəti nəticələri davam etdirir.
+- Profil DTO-sunda olmayan `Email`, `IsAdmin` və `CreatedAtUtc` server dəyərləri saxlanılır; naməlum istifadəçi üçün `404` alınır.
 
 Testlər SQLite in-memory bazasından istifadə edir və SQL Server quraşdırılması tələb etmir. Bu testlər sorğu məntiqi və sayını yoxlayır; real SQL Server performansı ayrıca ölçülməlidir.
+
+## Problem #005 — Overposting / Mass Assignment
+
+Profil yeniləmə endpoint-i `PUT /api/users/{id}/profile` yalnız ayrıca `UpdateProfileRequest` DTO-sunu qəbul edir. DTO-da yalnız dəyişdirilməsinə icazə verilən `DisplayName` var. Controller istifadəçini bazadan tapır, sonra yalnız həmin sahəni entity-yə köçürür.
+
+```csharp
+public sealed class UpdateProfileRequest
+{
+    [Required, StringLength(100, MinimumLength = 2)]
+    public required string DisplayName { get; init; }
+}
+
+var user = await db.Users.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+if (user is null) return NotFound();
+
+user.DisplayName = request.DisplayName.Trim();
+await db.SaveChangesAsync(cancellationToken);
+```
+
+`IsAdmin`, `Email` və `CreatedAtUtc` request DTO-da yoxdur. JSON body-yə əlavə edilmələri bu sahələri entity-yə bağlamır və dəyişdirmir. Entity-ni birbaşa body-dən qəbul edib `db.Update(user)` çağırmaq isə klientin qorunan sahələri dəyişməsinə imkan verə bilər. DTO-nun olması təkbaşına yetərli deyil: entity-də yalnız icazəli sahələri açıq şəkildə dəyişmək lazımdır.
+
+Demo-da SQLite və `EnsureCreated` istifadə olunur; real layihədə migrations seçin. Bu nümunə overposting problemini təcrid etmək üçün autentifikasiyanı qurmur. Production-da route-dakı ID-ni cari istifadəçinin etibarlı authentication claim-i ilə yoxlayın (və ya ID-ni claim-dən götürün); admin üçün ayrıca, authorization ilə qorunan endpoint yaradın.
+
+### İşə salmaq və yoxlamaq
+
+    dotnet run --project src/Overposting.Api
+    dotnet test tests/Overposting.Tests
+
+İlkin nümunə istifadəçiləri `GET /api/users/1` ilə görün. Profil adını yeniləmək üçün:
+
+    curl -X PUT http://localhost:5000/api/users/1/profile -H "Content-Type: application/json" -d "{\"displayName\":\"Leyla\",\"isAdmin\":true,\"email\":\"attacker@example.com\"}"
+
+Cavabda ad dəyişir; `isAdmin` və `email` əvvəlki kimi qalır. Testlər icazəli sahənin dəyişməsini, qorunan sahələrin saxlanmasını və mövcud olmayan ID üçün `404` cavabını yoxlayır.
