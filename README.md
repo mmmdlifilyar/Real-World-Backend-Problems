@@ -19,6 +19,7 @@ C# və ASP.NET Core ilə backend-də tez-tez rast gəlinən problemlərin kiçik
 | 03 | [Təkrar ödəniş](#03-təkrar-ödəniş-sorğuları) | Retry zamanı ikiqat ödəniş | Idempotency key | [Kod](src/Idempotency.Api) | [Test](tests/Idempotency.Tests) |
 | 04 | [Pagination](#04-offset-və-keyset-pagination) | Offset ilə yavaşlama və təkrarlanan nəticələr | Keyset (cursor) pagination | [Kod](src/Pagination.Api) | [Test](tests/Pagination.Tests) |
 | 05 | [Overposting](#05-overposting) | İstifadəçi qorunan sahələri dəyişir | Ayrıca giriş modeli (DTO) | [Kod](src/Overposting.Api) | [Test](tests/Overposting.Tests) |
+| 06 | [Transactional Outbox](#06-transactional-outbox) | Sifariş yazılır, bildiriş itir | DB outbox və retry worker | [Kod](src/Outbox.Api) | [Test](tests/Outbox.Tests) |
 
 ---
 
@@ -76,6 +77,18 @@ C# və ASP.NET Core ilə backend-də tez-tez rast gəlinən problemlərin kiçik
 
 [Kod](src/Overposting.Api) · [Test](tests/Overposting.Tests)
 
+## 06. Transactional Outbox
+
+**Problem.** Sifariş DB-yə yazılandan sonra bildiriş servisi sıradan çıxa bilər. Sifariş və xarici servis fərqli sistemlərdə olduğundan, adi DB transaction-u bu iki əməliyyatı birlikdə təmin etmir. Nəticədə sifariş mövcud olur, amma ona aid mesaj itir.
+
+**Həll.** Sifariş və göndərilməli mesaj eyni DB transaction-u daxilində `Orders` və `OutboxMessages` cədvəllərinə yazılır. Background worker göndərilməmiş mesajları oxuyur, xarici servisə çatdırır və uğur olduqda tamamlanmış kimi qeyd edir. Xəta baş versə mesaj bazada qalır və gecikmə ilə yenidən yoxlanır. Alıcı tərəfdə `MessageId` unikal saxlanır ki, təkrar çatdırılma eyni əməliyyatı ikinci dəfə tətbiq etməsin.
+
+**Test.** Demo publisher ilk cəhddə xəta yaradır, növbəti cəhddə uğurla çatdırır. Testlər mesajın `Pending` qalmasını, yeni scope ilə yenidən cəhd zamanı tamamlanmasını və alıcının eyni mesajı bir dəfə qeyd etməsini yoxlayır.
+
+**Məhdudiyyət.** Bu nümunə tək worker ilə işləyir. Bir neçə tətbiq instansiyası eyni outbox-u oxuyacaqsa, mesajları worker-lər arasında atomik bölüşdürmək üçün claim və ya lease mexanizmi əlavə olunmalıdır. Outbox mesajı itməmək üçün ən azı bir dəfə çatdırır; alıcı yenə də təkrar mesajlara hazır olmalıdır.
+
+[Kod](src/Outbox.Api) · [Test](tests/Outbox.Tests)
+
 ---
 
 ## Başlamaq
@@ -95,9 +108,17 @@ dotnet run --project src/RaceCondition.Demo
 dotnet run --project src/Idempotency.Api
 dotnet run --project src/Pagination.Api
 dotnet run --project src/Overposting.Api
+dotnet run --project src/Outbox.Api
 ```
 
-API endpoint-ləri:\n\n- `POST /api/payments` — `Idempotency-Key` header-i ilə ödəniş nümunəsi.\n- `GET /api/articles` və `GET /api/articles/feed` — offset və cursor pagination.\n- `GET /api/users/{id}` və `PUT /api/users/{id}/profile` — profil nümunəsi.\n\nTətbiqlər SQLite bazasını ilk işə salmada yaradır; `.db` faylları Git-ə əlavə edilmir.
+API endpoint-ləri:
+
+- `POST /api/payments` — `Idempotency-Key` header-i ilə ödəniş nümunəsi.
+- `GET /api/articles` və `GET /api/articles/feed` — offset və cursor pagination.
+- `GET /api/users/{id}` və `PUT /api/users/{id}/profile` — profil nümunəsi.
+- `POST /api/orders` və `GET /api/orders/{id}` — sifariş və outbox nümunəsi.
+
+Tətbiqlər SQLite bazasını ilk işə salmada yaradır; `.db` faylları Git-ə əlavə edilmir.
 
 ## Layihə quruluşu
 
@@ -106,10 +127,11 @@ src/      Hər mövzu üçün ayrıca demo və ya API
 tests/    SQLite in-memory üzərində testlər
 ```
 
-Testlər bunları yoxlayır: SQL əmrlərinin sayı, stok invariantı, eyni idempotency key-in təkrar istifadəsi, səhifələrin davamlılığı, profilin qorunan sahələrinin dəyişməməsi.
+Testlər bunları yoxlayır: SQL əmrlərinin sayı, stok invariantı, eyni idempotency key-in təkrar istifadəsi, səhifələrin davamlılığı, profilin qorunan sahələrinin dəyişməməsi, outbox retry-si və alıcıda təkrar mesajın emal olunmaması.
 
 ## Qeydlər
 
 - Nümunələr lokal işə salmaq asan olsun deyə **SQLite** və `EnsureCreated` istifadə edir. Bu, SQL Server və ya PostgreSQL-də performans nəticəsini əvəz etmir.
 - Real tətbiqdə schema dəyişiklikləri üçün **migrations**, istehsal bazasında isə inteqrasiya testləri və query plan ölçmələri əlavə olunmalıdır.
 - Overposting nümunəsi autentifikasiya quruluşunu əhatə etmir.
+- Outbox demo publisher ilk göndərişdə qəsdən xəta verir, sonra mesajı lokal demo alıcısına ötürür. Production broker adapteri və bir neçə worker üçün mesaj claim mexanizmi ayrıca qurulmalıdır.
