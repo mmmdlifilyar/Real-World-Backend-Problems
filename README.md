@@ -1,51 +1,93 @@
 # Real-World Backend Problems
 
-C# və ASP.NET Core ilə backend-də rast gəlinən problemləri kiçik nümunələr üzərində araşdırıram. Hər nümunədə problemin necə yarandığı, həllin kodda necə göründüyü və testlə necə yoxlandığı göstərilir.
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
+![C#](https://img.shields.io/badge/C%23-239120)
+![EF Core](https://img.shields.io/badge/EF%20Core-SQLite-blue)
 
-Hazırda repository-də EF Core, relational verilənlər bazaları və API dizaynı ilə bağlı beş mövzu var.
+C# və ASP.NET Core ilə backend-də tez-tez rast gəlinən problemlərin kiçik, işlək nümunələri. Hər mövzuda eyni üç addım izlənir:
 
-## Mövzular
+1. **Problem**: səhv yanaşma kodda necə yaranır və nəyə səbəb olur.
+2. **Həll**: düzgün yanaşma kodda necə görünür.
+3. **Test**: həllin əsas davranışı avtomatik testlərlə necə yoxlanır.
 
-### 01. N+1 sorğuları
+## Mündəricat
 
-Sifarişləri aldıqdan sonra dövrün içində hər sifarişin müştərisini ayrıca sorğulasaq, sorğu sayı sifariş sayı ilə birlikdə artır: N sifariş üçün 1 + N sorğu. Məsələn, 100 sifariş 101 dəfə bazaya müraciət edə bilər. Bu yanaşma kiçik dataset-də hiss olunmaya bilər, amma sifariş sayı və verilənlər bazasına olan gecikmə artdıqca endpoint-in cavab vaxtını uzadır.\n\nDTO proyeksiyasında lazım olan sifariş və müştəri sahələrini bir LINQ sorğusunda seçirik. EF Core bu ifadəni SQL-ə çevirir və yalnız API cavabında istifadə olunan sütunları gətirir; bütün entity qrafını yaddaşa yükləməyə ehtiyac qalmır. Nümunədə üç sifariş üçün problemli variant 4 SQL əmri, proyeksiya isə 1 SQL əmri icra edir. Testlər bu fərqi SQL interceptor ilə sayır.
+| # | Mövzu | Problem | Həll | Kod | Test |
+|---|-------|---------|------|-----|------|
+| 01 | [N+1 sorğuları](#01-n1-sorğuları) | Dövrün içində əlavə sorğular | DTO proyeksiyası | [Kod](src/NPlusOne.Demo) | [Test](tests/NPlusOne.Tests) |
+| 02 | [Stok race condition](#02-stok-yenilənməsində-race-condition) | Paralel sorğularda stokun səhv azalması | Atomik `UPDATE` + tranzaksiya | [Kod](src/RaceCondition.Demo) | [Test](tests/RaceCondition.Tests) |
+| 03 | [Təkrar ödəniş](#03-təkrar-ödəniş-sorğuları) | Retry zamanı ikiqat ödəniş | Idempotency key | [Kod](src/Idempotency.Api) | [Test](tests/Idempotency.Tests) |
+| 04 | [Pagination](#04-offset-və-keyset-pagination) | Offset ilə yavaşlama və təkrarlanan nəticələr | Keyset (cursor) pagination | [Kod](src/Pagination.Api) | [Test](tests/Pagination.Tests) |
+| 05 | [Overposting](#05-overposting) | İstifadəçi qorunan sahələri dəyişir | Ayrıca giriş modeli (DTO) | [Kod](src/Overposting.Api) | [Test](tests/Overposting.Tests) |
 
-Kod: [NPlusOne.Demo](src/NPlusOne.Demo) · Testlər: [NPlusOne.Tests](tests/NPlusOne.Tests)
+---
 
-### 02. Stok yenilənməsində race condition
+## 01. N+1 sorğuları
 
-Problem stokun oxunması ilə yenilənməsinin ayrı addımlar olmasından yaranır. Birinci sorğu stoku yaddaşa oxuyandan sonra digər sorğu da eyni dəyəri oxuya bilər; hər ikisi yoxlamadan keçib sifariş yaratmağa çalışır. Bu, klassik read-modify-write yarışıdır.\n\nHəll `UPDATE`-in özündə `Stock >= quantity` şərtini yoxlayıb stoku eyni əməliyyatda azaldır. Verilənlər bazası bu əməliyyatı atomik icra etdiyinə görə yalnız uyğun olan ilk sorğu sətri yeniləyir. Yenilənən sətirlərin sayı 0-dırsa, məhsul yoxdur və ya stok çatmayıb. Stokun azalması və sifarişin yazılması tranzaksiyada saxlanır ki, sifariş yarana bilməsə stok dəyişikliyi də geri qaytarılsın. Testlər paralel sorğuların hamısının eyni son stoku istifadə etməsinin qarşısını yoxlayır.
+**Problem.** Sifarişlər alındıqdan sonra dövrün içində hər sifarişin müştərisi ayrıca sorğulanır. N sifariş üçün `1 + N` sorğu icra olunur, məsələn 100 sifariş 101 sorğu deməkdir. Kiçik datasetdə hiss olunmur, amma data və bazaya gecikmə artdıqca cavab vaxtı kəskin uzanır.
 
-Kod: [RaceCondition.Demo](src/RaceCondition.Demo) · Testlər: [RaceCondition.Tests](tests/RaceCondition.Tests)
+**Həll.** Lazım olan sifariş və müştəri sahələri bir LINQ sorğusunda DTO-ya proyeksiya edilir. EF Core bunu tək SQL-ə çevirir və yalnız cavabda istifadə olunan sütunları gətirir.
 
-### 03. Təkrar ödəniş sorğuları
+**Nəticə.** 3 sifariş üçün problemli variant **4 SQL əmri**, proyeksiya isə **1 SQL əmri** icra edir. Testlər bu fərqi SQL interceptor ilə sayır.
 
-Ödəniş uğurla icra olunsa da cavab müştəriyə çatmaya bilər. Müştəri timeout-u uğursuz ödəniş kimi qəbul edib sorğunu yenidən göndərərsə, idempotency olmayan API ikinci dəfə pul tuta bilər. Idempotency key hər biznes əməliyyatına verilən sabit açardır; müştəri retry edəndə yeni açar yaratmamalıdır.\n\nAPI `(CustomerId, IdempotencyKey)` kombinasiyasını unikal saxlayır. Eyni açar və eyni məbləğ/valyuta gələndə saxlanmış nəticə qaytarılır, fərqli payload gələndə `409 Conflict` verilir. İlk cəhd `Pending` qalıbsa, eyni key ilə davam etdirmək mümkündür. Bazadakı unikal indeks paralel təkrarların eyni qeydi yaratmasını qoruyur, amma xarici ödənişi atomik etmir: gateway də idempotency key-i qəbul etməli və təkrarlanan çağırışda əvvəlki əməliyyatın nəticəsini qaytarmalıdır.
+[Kod](src/NPlusOne.Demo) · [Test](tests/NPlusOne.Tests)
 
-Kod: [Idempotency.Api](src/Idempotency.Api) · Testlər: [Idempotency.Tests](tests/Idempotency.Tests)
+## 02. Stok yenilənməsində race condition
 
-### 04. Offset və keyset pagination
+**Problem.** Stok əvvəl oxunur, sonra ayrıca yenilənir. İki sorğu eyni stok dəyərini oxuyub yoxlamadan keçə bilər və hər ikisi sifariş yaradır. Bu, klassik *read-modify-write* yarışıdır.
 
-Offset pagination səhifə nömrəsi ilə işlədiyi üçün istifadəçi məsələn 8-ci səhifəyə birbaşa keçə bilər. Bunun əvəzində `Skip` dəyəri böyüdükcə baza əvvəlki sətirləri tapıb ötürməli olur. Səhifələrə baxış zamanı yeni sətirlər daxil edilərsə, offset mövqeləri dəyişib nəticədə bəzi elementlər təkrarlana və ya buraxıla bilər.\n\nKeyset pagination son cavabdakı sıralama dəyərlərini cursor kimi qəbul edir və həmin nöqtədən sonrakı qeydləri axtarır. Bu, uzun siyahıda ardıcıl irəli hərəkət və yeni qeydlərin daxil olduğu feed üçün daha münasibdir, amma ixtiyari səhifəyə keçid vermir. Sıralama sabit olmalıdır: burada tarixlə yanaşı unikal ID istifadə edilir ki, eyni tarixli qeydlər də birmənalı düzülə bilsin. Sıralama sütunlarına uyğun indeks bu sorğuların səmərəliliyinə kömək edir.
+**Həll.** Yoxlama və azaltma eyni əməliyyatda edilir: `UPDATE ... WHERE Stock >= quantity`. Baza bunu atomik icra etdiyi üçün yalnız uyğun gələn ilk sorğu sətri yeniləyir. Yenilənən sətir sayı `0`-dırsa, məhsul yoxdur və ya stok çatmır. Stokun azalması və sifarişin yazılması bir tranzaksiyadadır, sifariş yaranmasa stok geri qaytarılır.
 
-Kod: [Pagination.Api](src/Pagination.Api) · Testlər: [Pagination.Tests](tests/Pagination.Tests)
+**Test.** Stok 1 olduqda iki ayrı `DbContext` ilə ardıcıl sifariş cəhdi edilir: birinci qəbul olunmalı, ikinci rədd edilməlidir. Sonda stokun 0, sifariş sayının isə 1 olduğu yoxlanır.
 
-### 05. Overposting
+[Kod](src/RaceCondition.Demo) · [Test](tests/RaceCondition.Tests)
 
-Entity-ni birbaşa request body-dən qəbul etdikdə model binder JSON-dakı uyğun property-ləri entity-yə yaza bilər. Müştəri `IsAdmin`, `CreatedAtUtc` və ya başqa daxili sahələri də göndərə bilər; həssas sahələrin dəyişməsi overposting riskidir.\n\n`UpdateProfileRequest` ayrıca giriş modelidir və yalnız istifadəçinin dəyişməsinə icazə verilən `DisplayName` sahəsini saxlayır. Controller mövcud entity-ni bazadan yükləyir və request-dən gələn dəyəri açıq şəkildə həmin property-yə köçürür. Beləliklə, request-də əlavə göndərilən sahələr DB entity-sinə tətbiq olunmur. Entity-ni `db.Update(request)` ilə yeniləmək bu qorumanı poza bilər, çünki EF bütün sahələri dəyişmiş kimi işarələyə bilər. DTO overposting-in qarşısını alır, amma authorization-u əvəz etmir: istifadəçinin yalnız öz profilinə müraciət etdiyini ayrıca yoxlamaq lazımdır.
+## 03. Təkrar ödəniş sorğuları
 
-Kod: [Overposting.Api](src/Overposting.Api) · Testlər: [Overposting.Tests](tests/Overposting.Tests)
+**Problem.** Ödəniş uğurla icra olunsa da cavab müştəriyə çatmaya bilər. Müştəri timeout-u uğursuzluq sanıb sorğunu təkrar göndərərsə, idempotent olmayan API ikinci dəfə pul tuta bilər.
+
+**Həll.** Müştəri hər biznes əməliyyatı üçün sabit bir **idempotency key** göndərir (retry zamanı dəyişmir). API `(CustomerId, IdempotencyKey)` cütünü unikal saxlayır:
+
+- eyni key və eyni məbləğ/valyuta: saxlanmış nəticə qaytarılır;
+- eyni key, fərqli payload: `409 Conflict`;
+- ilk cəhd `Pending` qalıbsa: eyni key ilə davam etmək olur.
+
+**Məhdudiyyət.** Unikal indeks paralel təkrarların eyni qeydi yaratmasının qarşısını alır, amma xarici ödənişi atomik etmir. Gateway də idempotency key qəbul etməli və təkrar çağırışda əvvəlki nəticəni qaytarmalıdır.
+
+[Kod](src/Idempotency.Api) · [Test](tests/Idempotency.Tests)
+
+## 04. Offset və keyset pagination
+
+**Problem.** Offset pagination (`Skip/Take`) səhifə nömrəsi ilə işləyir. `Skip` böyüdükcə baza əvvəlki sətirləri tapıb ötürməli olur, yəni dərin səhifələr yavaşlayır. Səhifələrə baxış zamanı yeni qeydlər əlavə olunarsa, mövqelər sürüşür və bəzi elementlər təkrarlanır və ya buraxılır.
+
+**Həll.** Keyset pagination son cavabdakı sıralama dəyərlərini *cursor* kimi qəbul edir və həmin nöqtədən sonrakı qeydləri axtarır. Sıralama sabit olmalıdır: tarixlə yanaşı unikal `Id` istifadə olunur ki, eyni tarixli qeydlər də birmənalı düzülsün. Sıralama sütunlarına uyğun indeks sorğunu sürətləndirir.
+
+**Kompromis.** Uzun siyahıda ardıcıl irəli hərəkət və feed üçün uyğundur, amma ixtiyari səhifəyə (məsələn, 8-ci) keçid vermir.
+
+[Kod](src/Pagination.Api) · [Test](tests/Pagination.Tests)
+
+## 05. Overposting
+
+**Problem.** Entity birbaşa request body-dən qəbul edildikdə model binder JSON-dakı uyğun property-ləri entity-yə yazır. Müştəri `IsAdmin`, `CreatedAtUtc` kimi daxili sahələri də göndərib dəyişə bilər. `db.Update(request)` də təhlükəlidir, çünki EF bütün sahələri dəyişmiş kimi işarələyə bilər.
+
+**Həll.** `UpdateProfileRequest` ayrıca giriş modelidir və yalnız dəyişməsinə icazə verilən `DisplayName` sahəsini saxlayır. Controller mövcud entity-ni bazadan yükləyir və dəyəri açıq şəkildə həmin property-yə köçürür. Request-də əlavə göndərilən sahələr entity-yə tətbiq olunmur.
+
+**Məhdudiyyət.** DTO overposting-in qarşısını alır, amma authorization-u əvəz etmir. İstifadəçinin yalnız öz profilini dəyişdiyi ayrıca yoxlanmalıdır, istifadəçi ID-sini request-dən etibarlı saymaq olmaz.
+
+[Kod](src/Overposting.Api) · [Test](tests/Overposting.Tests)
+
+---
 
 ## Başlamaq
 
-.NET 10 SDK tələb olunur. Bütün testləri işə salmaq üçün repository kök qovluğunda:
+**Tələb:** [.NET 10 SDK](https://dotnet.microsoft.com/download)
 
 ```bash
 dotnet restore
 dotnet test
 ```
 
-Nümunələr ayrıca başladılır:
+Nümunələri ayrıca işə salmaq üçün:
 
 ```bash
 dotnet run --project src/NPlusOne.Demo
@@ -55,19 +97,19 @@ dotnet run --project src/Pagination.Api
 dotnet run --project src/Overposting.Api
 ```
 
-API nümunələrini yoxlamaq üçün README-lərdə göstərilən endpoint-lərdən istifadə edin. Tətbiqlər SQLite bazasını ilk başladılmada yaradır; yaradılan `.db` faylları Git-ə əlavə edilmir.
+API endpoint-ləri:\n\n- `POST /api/payments` — `Idempotency-Key` header-i ilə ödəniş nümunəsi.\n- `GET /api/articles` və `GET /api/articles/feed` — offset və cursor pagination.\n- `GET /api/users/{id}` və `PUT /api/users/{id}/profile` — profil nümunəsi.\n\nTətbiqlər SQLite bazasını ilk işə salmada yaradır; `.db` faylları Git-ə əlavə edilmir.
 
 ## Layihə quruluşu
 
-```text
+```
 src/      Hər mövzu üçün ayrıca demo və ya API
-tests/    SQLite in-memory üzərində yoxlamalar
+tests/    SQLite in-memory üzərində testlər
 ```
 
-Testlər əsas davranışları yoxlayır: SQL əmrlərinin sayı, stok invariantı, eyni idempotency key-in təkrar istifadəsi, səhifələrin davamlılığı və profilin qorunan sahələrinin dəyişməməsi.
+Testlər bunları yoxlayır: SQL əmrlərinin sayı, stok invariantı, eyni idempotency key-in təkrar istifadəsi, səhifələrin davamlılığı, profilin qorunan sahələrinin dəyişməməsi.
 
 ## Qeydlər
 
-Nümunələr lokal işlətmək asan olsun deyə SQLite və `EnsureCreated` istifadə edir. Bu, SQL Server və ya PostgreSQL-də performans nəticəsini əvəz etmir. Real tətbiqdə schema dəyişiklikləri üçün migrations, istehsal bazasında isə uyğun inteqrasiya testləri və query plan ölçmələri əlavə olunmalıdır.
-
-Overposting nümunəsi autentifikasiya quruluşunu əhatə etmir. İstehsalda istifadəçinin yalnız öz profilini dəyişə bilməsi authorization qaydası ilə yoxlanmalıdır; istifadəçi ID-sini request-dən etibarlı saymaq olmaz.
+- Nümunələr lokal işə salmaq asan olsun deyə **SQLite** və `EnsureCreated` istifadə edir. Bu, SQL Server və ya PostgreSQL-də performans nəticəsini əvəz etmir.
+- Real tətbiqdə schema dəyişiklikləri üçün **migrations**, istehsal bazasında isə inteqrasiya testləri və query plan ölçmələri əlavə olunmalıdır.
+- Overposting nümunəsi autentifikasiya quruluşunu əhatə etmir.
