@@ -111,18 +111,17 @@ C# və ASP.NET Core ilə backend-də tez-tez rast gəlinən problemlərin kiçik
 <a id="problem-08-rate-limiting"></a>
 ## 08. Rate Limiting — Sorğulara limit qoyulması
 
-**Problem.** Bir müştərinin qısa müddətdə çox sorğu göndərməsi API resurslarını tükədə və digər müştərilərin cavabını ləngidə bilər.
+**Problem.** Bir müştərinin qısa müddətdə çox sayda sorğu göndərməsi API resurslarını tükədə və digər müştərilərin xidmətinə mənfi təsir göstərə bilər.
 
-**Həll.** ASP.NET Core Fixed Window limiter-i API key autentifikasiyasından alınan doğrulanmış müştəri ID-sinə görə ayrıca sayğac saxlayır. `appsettings.json`-dakı `demo-key-customer-a` və `demo-key-customer-b` yalnız lokal demo üçündür. Bu nümunədə hər müştəriyə dəqiqə ərzində 5 sorğu icazə verilir; hədd aşılarsa API `429 Too Many Requests` və `Retry-After` qaytarır. Növbəyə əlavə sorğu yığılmır.
+**Həll.** ASP.NET Core-un Fixed Window limiter-i API key autentifikasiyası ilə müəyyən edilən müştəri ID-si əsasında hər müştəri üçün ayrıca sayğac aparır. Bu nümunədə hər müştəriyə dəqiqədə 5 sorğu icazə verilir. Limit aşıldıqda API `429 Too Many Requests` statusu və `Retry-After` başlığı ilə cavab verir; əlavə sorğular növbəyə yığılmır. Bu yanaşmanın məhdudiyyəti pəncərə sərhədlərindədir: bir pəncərənin sonunda və növbəti pəncərənin əvvəlində göndərilən sorğular qısa müddətə limitdən artıq yüklənməyə səbəb ola bilər.
 
 **Digər alqoritmlər:**
 
-- **Fixed Window:** vaxt intervalı üzrə limit; intervalın əvvəlində və sonunda qısa müddətə sıçrayış mümkündür.
-- **Sliding Window:** sürüşən interval üzrə sayır, yükü daha bərabər paylayır.
-- **Token Bucket:** token yığmağa imkan verir; qısa sıçrayışı qəbul edir, uzunmüddətli orta sürəti məhdudlaşdırır.
-- **Concurrency:** eyni anda icra olunan sorğuların sayını məhdudlaşdırır, vaxt üzrə ümumi sayını yox.
+* **Sliding Window:** Limiti sabit pəncərələr əvəzinə sürüşən pəncərə üzrə hesablayır, nəticədə sərhəd anındakı yüklənmə problemi aradan qalxır və yük daha bərabər paylanır.
+* **Token Bucket:** Sorğular tokenlərlə idarə olunur. Boş qalan müddətdə toplanan tokenlər qısamüddətli yüklənməyə imkan verir, uzunmüddətli orta sorğu sürəti isə məhdud saxlanılır.
+* **Concurrency:** Vaxt üzrə sorğu sayını deyil, eyni anda icra olunan sorğuların sayını məhdudlaşdırır.
 
-**Qeyd.** Demo API key-lər açıq nümunə üçündür, real autentifikasiya sirri deyil. Limiter sayğacları tətbiqin yaddaşında saxlanır; bir neçə instansiya üzrə ortaq limit üçün gateway və ya paylaşılan limiter lazımdır.
+**Qeyd.** `appsettings.json`-dakı `demo-key-customer-a` və `demo-key-customer-b` açarları yalnız lokal demo məqsədi daşıyır və real autentifikasiya məlumatı deyil. Limiter sayğacları tətbiqin yaddaşında saxlanılır; bir neçə instansiya arasında ortaq limit tətbiq etmək üçün API gateway və ya paylaşılan (distributed) limiter tələb olunur.
 
 [Kod](src/RateLimiting.Api) · [Test](tests/RateLimiting.Tests)
 
