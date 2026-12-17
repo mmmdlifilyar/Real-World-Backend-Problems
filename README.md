@@ -20,6 +20,7 @@ C# və ASP.NET Core ilə backend-də tez-tez rast gəlinən problemlərin kiçik
 | 04 | [Offset and Keyset Pagination (Səhifələmə)](#problem-04-pagination) | Offset ilə yavaşlama və təkrarlanan nəticələr | Keyset (cursor) pagination | [Kod](src/Pagination.Api) | [Test](tests/Pagination.Tests) |
 | 05 | [Overposting (Qorunan sahələrin dəyişməsi)](#problem-05-overposting) | İstifadəçi qorunan sahələri dəyişir | Ayrıca giriş modeli (DTO) | [Kod](src/Overposting.Api) | [Test](tests/Overposting.Tests) |
 | 06 | [Transactional Outbox (Etibarlı mesaj çatdırılması)](#problem-06-transactional-outbox) | Sifariş yazılır, bildiriş itir | DB outbox və retry worker | [Kod](src/Outbox.Api) | [Test](tests/Outbox.Tests) |
+| 07 | [Optimistic Concurrency (Köhnə məlumatın üzərinə yazılma)](#problem-07-optimistic-concurrency) | Köhnə versiya yenini əvəz edir | Version token və `409 Conflict` | [Kod](src/Concurrency.Api) | [Test](tests/Concurrency.Tests) |
 
 ---
 
@@ -95,6 +96,17 @@ C# və ASP.NET Core ilə backend-də tez-tez rast gəlinən problemlərin kiçik
 
 [Kod](src/Outbox.Api) · [Test](tests/Outbox.Tests)
 
+<a id="problem-07-optimistic-concurrency"></a>
+## 07. Optimistic Concurrency — Köhnə məlumatın üzərinə yazılma
+
+**Problem.** İki redaktor eyni məqaləni eyni versiyada açıb dəyişəndə, sonuncu sorğu birincinin yeniləməsini səssizcə silə bilər. Hər iki müştəri köhnə məlumat əsasında işlədiyinə görə API bu vəziyyəti aşkar etməlidir.
+
+**Həll.** Məqalədəki `Version` sahəsi EF Core concurrency token kimi qurulur. `GET` cavabı versiyanı müştəriyə verir; `PUT` həmin versiyanı geri göndərir. Sorğu köhnə versiyadadırsa və ya iki yazı arasında başqa dəyişiklik baş verirsə, API `409 Conflict` qaytarır. Müştəri məqaləni yenidən oxuyub dəyişikliklərini aktual məlumat üzərində tətbiq edə bilər.
+
+**Test.** Testlər versiyanın uğurlu yeniləmədə artmasını, stale request-in əvvəlki nəticəni əvəz etməməsini və eyni versiyanı oxumuş iki ayrı `DbContext` arasında ikinci yazının concurrency xətası almasını yoxlayır.
+
+[Kod](src/Concurrency.Api) · [Test](tests/Concurrency.Tests)
+
 ---
 
 ## Başlamaq
@@ -115,6 +127,7 @@ dotnet run --project src/Idempotency.Api
 dotnet run --project src/Pagination.Api
 dotnet run --project src/Overposting.Api
 dotnet run --project src/Outbox.Api
+dotnet run --project src/Concurrency.Api
 ```
 
 API endpoint-ləri:
@@ -123,6 +136,7 @@ API endpoint-ləri:
 - `GET /api/articles` və `GET /api/articles/feed` — offset və cursor pagination.
 - `GET /api/users/{id}` və `PUT /api/users/{id}/profile` — profil nümunəsi.
 - `POST /api/orders` və `GET /api/orders/{id}` — sifariş və outbox nümunəsi.
+- `GET /api/articles/{id}` və `PUT /api/articles/{id}` — versiya yoxlaması ilə məqalə yeniləmə.
 
 Tətbiqlər SQLite bazasını ilk işə salmada yaradır; `.db` faylları Git-ə əlavə edilmir.
 
@@ -133,7 +147,7 @@ src/      Hər mövzu üçün ayrıca demo və ya API
 tests/    SQLite in-memory üzərində testlər
 ```
 
-Testlər bunları yoxlayır: SQL əmrlərinin sayı, stok invariantı, eyni idempotency key-in təkrar istifadəsi, səhifələrin davamlılığı, profilin qorunan sahələrinin dəyişməməsi, outbox retry-si və alıcıda təkrar mesajın emal olunmaması.
+Testlər bunları yoxlayır: SQL əmrlərinin sayı, stok invariantı, eyni idempotency key-in təkrar istifadəsi, səhifələrin davamlılığı, profilin qorunan sahələrinin dəyişməməsi, outbox retry-si, alıcıda təkrar mesajın emal olunmaması və concurrency konfliktinin tutulması.
 
 ## Qeydlər
 
@@ -141,3 +155,4 @@ Testlər bunları yoxlayır: SQL əmrlərinin sayı, stok invariantı, eyni idem
 - Real tətbiqdə schema dəyişiklikləri üçün **migrations**, istehsal bazasında isə inteqrasiya testləri və query plan ölçmələri əlavə olunmalıdır.
 - Overposting nümunəsi autentifikasiya quruluşunu əhatə etmir.
 - Outbox demo publisher ilk göndərişdə qəsdən xəta verir, sonra mesajı lokal demo alıcısına ötürür. Production broker adapteri və bir neçə worker üçün mesaj claim mexanizmi ayrıca qurulmalıdır.
+- Concurrency nümunəsi SQLite-da integer `Version` token istifadə edir. Production-da bütün yeniləmə yolları versiyanı dəyişməli; SQL Server-də DB-generated `rowversion` alternativ ola bilər.
