@@ -21,6 +21,7 @@ C# və ASP.NET Core ilə backend-də tez-tez rast gəlinən problemlərin kiçik
 | 05 | [Overposting (Qorunan sahələrin dəyişməsi)](#problem-05-overposting) | İstifadəçi qorunan sahələri dəyişir | Ayrıca giriş modeli (DTO) | [Kod](src/Overposting.Api) | [Test](tests/Overposting.Tests) |
 | 06 | [Transactional Outbox (Etibarlı mesaj çatdırılması)](#problem-06-transactional-outbox) | Sifariş yazılır, bildiriş itir | DB outbox və retry worker | [Kod](src/Outbox.Api) | [Test](tests/Outbox.Tests) |
 | 07 | [Optimistic Concurrency (Köhnə məlumatın üzərinə yazılma)](#problem-07-optimistic-concurrency) | Köhnə versiya yenini əvəz edir | Version token və `409 Conflict` | [Kod](src/Concurrency.Api) | [Test](tests/Concurrency.Tests) |
+| 08 | [Rate Limiting (Sorğulara limit)](#problem-08-rate-limiting) | Həddən artıq sorğular | Müştəriyə görə Fixed Window limiti | [Kod](src/RateLimiting.Api) | [Test](tests/RateLimiting.Tests) |
 
 ---
 
@@ -107,6 +108,24 @@ C# və ASP.NET Core ilə backend-də tez-tez rast gəlinən problemlərin kiçik
 
 [Kod](src/Concurrency.Api) · [Test](tests/Concurrency.Tests)
 
+<a id="problem-08-rate-limiting"></a>
+## 08. Rate Limiting — Sorğulara limit qoyulması
+
+**Problem.** Bir müştərinin qısa müddətdə çox sorğu göndərməsi API resurslarını tükədə və digər müştərilərin cavabını ləngidə bilər.
+
+**Həll.** ASP.NET Core Fixed Window limiter-i doğrulanmış API key-dən alınan müştəri ID-sinə görə ayrıca sayğac saxlayır. Bu nümunədə hər müştəriyə dəqiqə ərzində 5 sorğu icazə verilir; hədd aşılarsa API `429 Too Many Requests` və `Retry-After` qaytarır. Növbəyə əlavə sorğu yığılmır.
+
+**Digər alqoritmlər qısa:**
+
+- **Fixed Window:** vaxt intervalı üzrə limit; intervalın əvvəlində və sonunda qısa müddətə sıçrayış mümkündür.
+- **Sliding Window:** sürüşən interval üzrə sayır, yükü daha bərabər paylayır.
+- **Token Bucket:** token yığmağa imkan verir; qısa sıçrayışı qəbul edir, uzunmüddətli orta sürəti məhdudlaşdırır.
+- **Concurrency:** eyni anda icra olunan sorğuların sayını məhdudlaşdırır, vaxt üzrə ümumi sayını yox.
+
+**Qeyd.** Demo API key-lər açıq nümunə üçündür, real autentifikasiya sirri deyil. Limiter sayğacları tətbiqin yaddaşında saxlanır; bir neçə instansiya üzrə ortaq limit üçün gateway və ya paylaşılan limiter lazımdır.
+
+[Kod](src/RateLimiting.Api) · [Test](tests/RateLimiting.Tests)
+
 ---
 
 ## Başlamaq
@@ -128,6 +147,7 @@ dotnet run --project src/Pagination.Api
 dotnet run --project src/Overposting.Api
 dotnet run --project src/Outbox.Api
 dotnet run --project src/Concurrency.Api
+dotnet run --project src/RateLimiting.Api
 ```
 
 API endpoint-ləri:
