@@ -113,7 +113,7 @@ C# və ASP.NET Core ilə backend-də tez-tez rast gəlinən problemlərin kiçik
 
 **Problem.** Bir müştərinin qısa müddətdə çox sorğu göndərməsi API resurslarını tükədə və digər müştərilərin cavabını ləngidə bilər.
 
-**Həll.** ASP.NET Core Fixed Window limiter-i doğrulanmış API key-dən alınan müştəri ID-sinə görə ayrıca sayğac saxlayır. Bu nümunədə hər müştəriyə dəqiqə ərzində 5 sorğu icazə verilir; hədd aşılarsa API `429 Too Many Requests` və `Retry-After` qaytarır. Növbəyə əlavə sorğu yığılmır.
+**Həll.** ASP.NET Core Fixed Window limiter-i API key autentifikasiyasından alınan doğrulanmış müştəri ID-sinə görə ayrıca sayğac saxlayır. `appsettings.json`-dakı `demo-key-customer-a` və `demo-key-customer-b` yalnız lokal demo üçündür. Bu nümunədə hər müştəriyə dəqiqə ərzində 5 sorğu icazə verilir; hədd aşılarsa API `429 Too Many Requests` və `Retry-After` qaytarır. Növbəyə əlavə sorğu yığılmır.
 
 **Digər alqoritmlər qısa:**
 
@@ -157,6 +157,7 @@ API endpoint-ləri:
 - `GET /api/users/{id}` və `PUT /api/users/{id}/profile` — profil nümunəsi.
 - `POST /api/orders` və `GET /api/orders/{id}` — sifariş və outbox nümunəsi.
 - `GET /api/articles/{id}` və `PUT /api/articles/{id}` — versiya yoxlaması ilə məqalə yeniləmə.
+- `GET /api/rate-limit/check` — `X-Demo-Api-Key` header-i ilə müştəriyə görə rate limit nümunəsi.
 
 Tətbiqlər SQLite bazasını ilk işə salmada yaradır; `.db` faylları Git-ə əlavə edilmir.
 
