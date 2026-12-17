@@ -115,7 +115,7 @@ C# və ASP.NET Core ilə backend-də tez-tez rast gəlinən problemlərin kiçik
 
 **Həll.** ASP.NET Core Fixed Window limiter-i API key autentifikasiyasından alınan doğrulanmış müştəri ID-sinə görə ayrıca sayğac saxlayır. `appsettings.json`-dakı `demo-key-customer-a` və `demo-key-customer-b` yalnız lokal demo üçündür. Bu nümunədə hər müştəriyə dəqiqə ərzində 5 sorğu icazə verilir; hədd aşılarsa API `429 Too Many Requests` və `Retry-After` qaytarır. Növbəyə əlavə sorğu yığılmır.
 
-**Digər alqoritmlər qısa:**
+**Digər alqoritmlər:**
 
 - **Fixed Window:** vaxt intervalı üzrə limit; intervalın əvvəlində və sonunda qısa müddətə sıçrayış mümkündür.
 - **Sliding Window:** sürüşən interval üzrə sayır, yükü daha bərabər paylayır.
