@@ -4,11 +4,18 @@
 ![C#](https://img.shields.io/badge/C%23-239120)
 ![EF Core](https://img.shields.io/badge/EF%20Core-SQLite-blue)
 
-C# və ASP.NET Core ilə backend-də tez-tez rast gəlinən problemlərin kiçik, işlək nümunələri. Hər mövzuda eyni üç addım izlənir:
+Bu layihənin məqsədi real backend sistemlərində rast gəlinən problemləri reproduksiya etmək, səbəblərini anlamaq, düzgün həll etmək və avtomatlaşdırılmış testlərlə təsdiqləməkdir.
 
-1. **Problem**: səhv yanaşma kodda necə yaranır və nəyə səbəb olur.
-2. **Həll**: düzgün yanaşma kodda necə görünür.
-3. **Test**: həllin əsas davranışı avtomatik testlərlə necə yoxlanır.
+Nümunələr C# və ASP.NET Core ilə hazırlanıb. Hər mövzuda problemi kiçik bir ssenariyə endirir, həllin necə işlədiyini və hansı hallarda məhdud qaldığını göstəririk.
+
+## Yanaşma
+
+1. **Reproduksiya:** problemin hansı şəraitdə yarandığını nümunə üzərində göstərmək.
+2. **Analiz:** səbəbi və müşahidə olunan nəticəni izah etmək.
+3. **Həll:** uyğun yanaşmanı kodda tətbiq etmək.
+4. **Yoxlama:** gözlənilən davranışı avtomatik testlərlə təsdiqləmək.
+
+Hər nümunə ayrıca işə salına bilər. Testlər seçilmiş ssenariləri yoxlayır; real sistemdə yük, verilənlər bazası və inteqrasiya şərtləri ayrıca qiymətləndirilməlidir.
 
 ## Mündəricat
 
@@ -164,10 +171,10 @@ Tətbiqlər SQLite bazasını ilk işə salmada yaradır; `.db` faylları Git-ə
 
 ```
 src/      Hər mövzu üçün ayrıca demo və ya API
-tests/    SQLite in-memory üzərində testlər
+tests/    Nümunələrin avtomatlaşdırılmış testləri
 ```
 
-Testlər bunları yoxlayır: SQL əmrlərinin sayı, stok invariantı, eyni idempotency key-in təkrar istifadəsi, səhifələrin davamlılığı, profilin qorunan sahələrinin dəyişməməsi, outbox retry-si, alıcıda təkrar mesajın emal olunmaması və concurrency konfliktinin tutulması.
+Testlər bunları yoxlayır: SQL əmrlərinin sayı, stok invariantı, eyni idempotency key-in təkrar istifadəsi, səhifələrin davamlılığı, profilin qorunan sahələrinin dəyişməməsi, outbox retry-si, alıcıda təkrar mesajın emal olunmaması concurrency konfliktinin tutulması və müştərilər üçün limitlərin ayrı saxlanması.
 
 ## Qeydlər
 
