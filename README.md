@@ -29,6 +29,7 @@ Hər nümunə ayrıca işə salına bilər. Testlər seçilmiş ssenariləri yox
 | 06 | [Transactional Outbox (Etibarlı mesaj çatdırılması)](#problem-06-transactional-outbox) | Sifariş yazılır, bildiriş itir | DB outbox və retry worker | [Kod](src/Outbox.Api) | [Test](tests/Outbox.Tests) |
 | 07 | [Optimistic Concurrency (Köhnə məlumatın üzərinə yazılma)](#problem-07-optimistic-concurrency) | Köhnə versiya yenini əvəz edir | Version token və `409 Conflict` | [Kod](src/Concurrency.Api) | [Test](tests/Concurrency.Tests) |
 | 08 | [Rate Limiting (Sorğulara limit)](#problem-08-rate-limiting) | Həddən artıq sorğular | Müştəriyə görə Fixed Window limiti | [Kod](src/RateLimiting.Api) | [Test](tests/RateLimiting.Tests) |
+| 09 | [Cache Invalidation (Köhnə cache)](#problem-09-cache-invalidation) | Qiymət dəyişəndə cache köhnə qalır | Cache Aside və outbox ilə silmə | [Kod](src/CacheInvalidation.Api) | [Test](tests/CacheInvalidation.Tests) |
 
 ---
 
@@ -134,6 +135,23 @@ Hər nümunə ayrıca işə salına bilər. Testlər seçilmiş ssenariləri yox
 
 ---
 
+<a id="problem-09-cache-invalidation"></a>
+## 09. Cache Invalidation — Köhnə məlumat
+
+**Reproduksiya.** Məhsulun qiyməti əvvəl 100 AZN-dir. İlk GET nəticəni Redis-də saxlayır. PUT qiyməti 150 AZN edir, növbəti GET isə invalidation işlənənə qədər 100 AZN qaytara bilər.
+
+**Səbəb.** DB və Redis ayrı sistemlərdir. DB yazısından sonra cache silinməsi uğursuz ola bilər. Paralel GET köhnə DB nəticəsini oxuyub silinmədən sonra cache-ə də yaza bilər.
+
+**Həll.** GET Cache Aside ilə işləyir və nəticəni 10 dəqiqə saxlayır. PUT qiyməti və invalidation mesajını eyni DB tranzaksiyasında yazır. Worker hər 5 saniyədə gözləyən mesajları emal edir. Redis silmə əməliyyatı uğursuz olduqda mesaj növbəti cəhd üçün qalır.
+
+**Məhdudiyyət.** Bu həll cache-in dərhal uyğunluğunu təmin etmir. Paralel köhnə oxuma sonradan cache-i doldura bilər. TTL müddəti məhdudlaşdırır. Daha sərt tələblər üçün aktual versiyaya əsaslanan key və ya koordinasiya lazımdır. Nümunədə worker tək instansiya üçün nəzərdə tutulub.
+
+**Test.** SQLite və yaddaş cache-i ilə köhnə qiymət, invalidation, uğursuz silmənin təkrarı və olmayan məhsul yoxlanır. Redis bağlantısı ayrıca inteqrasiya yoxlaması tələb edir.
+
+[Kod](src/CacheInvalidation.Api) · [Test](tests/CacheInvalidation.Tests)
+
+---
+
 ## Başlamaq
 
 **Tələb:** [.NET 10 SDK](https://dotnet.microsoft.com/download)
@@ -154,6 +172,7 @@ dotnet run --project src/Overposting.Api
 dotnet run --project src/Outbox.Api
 dotnet run --project src/Concurrency.Api
 dotnet run --project src/RateLimiting.Api
+dotnet run --project src/CacheInvalidation.Api
 ```
 
 API endpoint-ləri:
@@ -164,6 +183,9 @@ API endpoint-ləri:
 - `POST /api/orders` və `GET /api/orders/{id}` — sifariş və outbox nümunəsi.
 - `GET /api/articles/{id}` və `PUT /api/articles/{id}` — versiya yoxlaması ilə məqalə yeniləmə.
 - `GET /api/rate-limit/check` — `X-Demo-Api-Key` header-i ilə müştəriyə görə rate limit nümunəsi.
+- `GET /api/products/42` və `PUT /api/products/42/price` — cache və qiymət yeniləmə nümunəsi.
+
+Cache nümunəsi üçün Redis-i lokalda `localhost:6379` ünvanında başladın və ya `ConnectionStrings:Redis` dəyərini dəyişin. PUT body nümunəsi `{"price":150}` şəklindədir.
 
 Tətbiqlər SQLite bazasını ilk işə salmada yaradır; `.db` faylları Git-ə əlavə edilmir.
 
