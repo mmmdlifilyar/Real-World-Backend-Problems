@@ -30,6 +30,7 @@ Hər nümunə ayrıca işə salına bilər. Testlər seçilmiş ssenariləri yox
 | 07 | [Optimistic Concurrency (Köhnə məlumatın üzərinə yazılma)](#problem-07-optimistic-concurrency) | Köhnə versiya yenini əvəz edir | Version token və `409 Conflict` | [Kod](src/Concurrency.Api) | [Test](tests/Concurrency.Tests) |
 | 08 | [Rate Limiting (Sorğulara limit)](#problem-08-rate-limiting) | Həddən artıq sorğular | Müştəriyə görə Fixed Window limiti | [Kod](src/RateLimiting.Api) | [Test](tests/RateLimiting.Tests) |
 | 09 | [Cache Invalidation (Köhnə cache)](#problem-09-cache-invalidation) | Qiymət dəyişəndə cache köhnə qalır | Cache Aside və outbox ilə silmə | [Kod](src/CacheInvalidation.Api) | [Test](tests/CacheInvalidation.Tests) |
+| 10 | [Background Jobs and Duplicate Processing](#problem-10-background-jobs) | Worker eyni işi təkrar emal edir | Unikal indeks və atomik yazı | [Kod](src/BackgroundJobs.Api) | [Test](tests/BackgroundJobs.Tests) |
 
 ---
 
@@ -152,6 +153,21 @@ Hər nümunə ayrıca işə salına bilər. Testlər seçilmiş ssenariləri yox
 
 ---
 
+<a id="problem-10-background-jobs"></a>
+## 10. Background Jobs and Duplicate Processing — Təkrar emal
+
+**Reproduksiya.** Worker hesab-fakturanı saxlayıb sifarişi tamamlanmış kimi qeyd etməzdən əvvəl dayansa, növbəti işə düşmədə eyni sifarişi yenidən götürə bilər. İki worker də eyni işi oxuya bilər.
+
+**Həll.** `Invoice.OrderId` üçün unikal indeks yaradılır. Hesab-faktura və sifarişin tamamlanma işarəsi bir `SaveChangesAsync` daxilində saxlanır. Worker gözləyən sifarişləri periodik emal edir. Yazı uğursuz olduqda növbəti dövrdə yenidən yoxlayır.
+
+**Test.** SQLite üzərində təkrar emalın bir hesab-faktura saxladığı və unikal indeksin ikinci yazını rədd etdiyi yoxlanır.
+
+**Məhdudiyyət.** Nümunə hesab-fakturanı eyni bazada yaradır. Xarici servis üçün ayrıca idempotency key tələb olunur. Böyük həcmdə işdə atomik claim və lease mexanizmi faydalıdır.
+
+[Kod](src/BackgroundJobs.Api) · [Test](tests/BackgroundJobs.Tests)
+
+---
+
 ## Başlamaq
 
 **Tələb:** [.NET 10 SDK](https://dotnet.microsoft.com/download)
@@ -173,6 +189,7 @@ dotnet run --project src/Outbox.Api
 dotnet run --project src/Concurrency.Api
 dotnet run --project src/RateLimiting.Api
 dotnet run --project src/CacheInvalidation.Api
+dotnet run --project src/BackgroundJobs.Api
 ```
 
 API endpoint-ləri:
